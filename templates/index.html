@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Times Square – 42 St Arrivals</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #111118;
+      --surface: #1c1c28;
+      --surface2: #252535;
+      --border: #2e2e45;
+      --text: #e8e8f0;
+      --text-muted: #7878a0;
+      --text-dim: #4a4a6a;
+      --arriving: #00d68f;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .station-name {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .station-name small {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 400;
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    #status-text {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .refresh-ring {
+      width: 28px;
+      height: 28px;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .refresh-ring svg {
+      transform: rotate(-90deg);
+    }
+
+    .refresh-ring circle {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 3;
+    }
+
+    .refresh-ring .progress {
+      stroke: var(--arriving);
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear;
+    }
+
+    #countdown-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.6rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    /* ── Main ── */
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+    }
+
+    /* ── Loading / Error ── */
+    #loading {
+      text-align: center;
+      padding: 80px 20px;
+      color: var(--text-muted);
+    }
+
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid var(--border);
+      border-top-color: var(--arriving);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #error-banner {
+      background: #2a1020;
+      border: 1px solid #8b2040;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 0.82rem;
+      color: #f08080;
+      display: none;
+    }
+
+    /* ── Line Groups ── */
+    .groups-grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .line-group {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .group-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface2);
+    }
+
+    .bullets {
+      display: flex;
+      gap: 6px;
+    }
+
+    .bullet {
+      display: inline-flex;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .group-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .directions-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .direction-col {
+      padding: 12px 16px;
+    }
+
+    .direction-col + .direction-col {
+      border-left: 1px solid var(--border);
+    }
+
+    .direction-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    /* ── Arrival rows ── */
+    .arrival-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .arrival-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .arrival-bullet {
+      width: 22px;
+      height: 22px;
+      font-size: 10px;
+      font-weight: 800;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .arrival-mins {
+      font-size: 1.15rem;
+      font-weight: 700;
+      min-width: 30px;
+      line-height: 1;
+    }
+
+    .arrival-mins.arriving {
+      color: var(--arriving);
+    }
+
+    .arrival-unit {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      margin-left: 1px;
+    }
+
+    .no-trains {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      font-style: italic;
+    }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      padding: 20px;
+      font-size: 0.72rem;
+      color: var(--text-dim);
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 480px) {
+      .directions-row {
+        grid-template-columns: 1fr;
+      }
+      .direction-col + .direction-col {
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+      header { padding: 12px 16px; }
+      .station-name { font-size: 1.05rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="station-name">
+    Times Square – 42 St
+    <small>Live Train Arrivals</small>
+  </div>
+  <div class="header-right">
+    <span id="status-text">Loading…</span>
+    <div class="refresh-ring" title="Refreshes every 30 seconds">
+      <svg width="28" height="28" viewBox="0 0 28 28">
+        <circle cx="14" cy="14" r="11"/>
+        <circle class="progress" id="ring-progress" cx="14" cy="14" r="11"
+          stroke-dasharray="69.12" stroke-dashoffset="0"/>
+      </svg>
+      <span id="countdown-label">30</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div id="error-banner"></div>
+  <div id="loading">
+    <div class="spinner"></div>
+    Fetching arrivals…
+  </div>
+  <div id="board" style="display:none">
+    <div class="groups-grid" id="groups"></div>
+  </div>
+</main>
+
+<footer id="footer" style="display:none">
+  Data from MTA GTFS-RT &nbsp;·&nbsp; B/D/F/M at adjacent 42 St–Bryant Park
+</footer>
+
+<script>
+  const LINE_GROUPS = [
+    { lines: ["1", "2", "3"], label: "IRT 7th Avenue",  stopN: "127N", stopS: "127S" },
+    { lines: ["A", "C", "E"], label: "IND 8th Avenue",  stopN: "A27N", stopS: "A27S" },
+    { lines: ["N", "Q", "R", "W"], label: "BMT Broadway", stopN: "R16N", stopS: "R16S" },
+    { lines: ["7"],            label: "IRT Flushing",   stopN: "726N", stopS: "726S" },
+    { lines: ["B", "D", "F", "M"], label: "IND 6th Ave (Bryant Park)", stopN: "D17N", stopS: "D17S" },
+  ];
+
+  let lineColors = {};
+  let lineTextColors = {};
+  let countdown = 30;
+  let countdownInterval = null;
+  const REFRESH_MS = 30000;
+  const CIRCUMFERENCE = 2 * Math.PI * 11; // ≈ 69.12
+
+  function bulletStyle(line) {
+    const bg = lineColors[line] || "#555";
+    const color = lineTextColors[line] || "#fff";
+    return `background:${bg};color:${color}`;
+  }
+
+  function renderGroup(group, arrivals) {
+    const filterDir = (stopId) =>
+      arrivals
+        .filter(a => a.stop_id === stopId && group.lines.includes(a.line))
+        .sort((a, b) => a.minutes - b.minutes)
+        .slice(0, 4);
+
+    const northbound = filterDir(group.stopN);
+    const southbound = filterDir(group.stopS);
+
+    const northLabel = northbound[0]?.direction || "Uptown";
+    const southLabel = southbound[0]?.direction || "Downtown";
+
+    function renderList(trains) {
+      if (!trains.length) return `<div class="no-trains">No trains in next 60 min</div>`;
+      return `<div class="arrival-list">${trains.map(t => {
+        const arriving = t.seconds <= 60;
+        const minsText = arriving ? "Now" : t.minutes;
+        const unit = arriving ? "" : `<span class="arrival-unit">min</span>`;
+        return `
+          <div class="arrival-row">
+            <div class="arrival-bullet" style="${bulletStyle(t.line)}">${t.line}</div>
+            <span class="arrival-mins ${arriving ? "arriving" : ""}">${minsText}${unit}</span>
+          </div>`;
+      }).join("")}</div>`;
+    }
+
+    const bulletsHtml = group.lines.map(l =>
+      `<div class="bullet" style="${bulletStyle(l)}">${l}</div>`
+    ).join("");
+
+    return `
+      <div class="line-group">
+        <div class="group-header">
+          <div class="bullets">${bulletsHtml}</div>
+          <span class="group-label">${group.label}</span>
+        </div>
+        <div class="directions-row">
+          <div class="direction-col">
+            <div class="direction-label">${northLabel}</div>
+            ${renderList(northbound)}
+          </div>
+          <div class="direction-col">
+            <div class="direction-label">${southLabel}</div>
+            ${renderList(southbound)}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderBoard(data) {
+    lineColors = data.line_colors || {};
+    lineTextColors = data.line_text_colors || {};
+
+    const arrivals = data.arrivals || [];
+    const groups = document.getElementById("groups");
+    groups.innerHTML = LINE_GROUPS.map(g => renderGroup(g, arrivals)).join("");
+
+    const updated = data.updated ? new Date(data.updated) : new Date();
+    document.getElementById("status-text").textContent =
+      "Updated " + updated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+    if (data.errors && data.errors.length) {
+      const eb = document.getElementById("error-banner");
+      eb.textContent = "Some feeds failed: " + data.errors.join("; ");
+      eb.style.display = "block";
+    } else {
+      document.getElementById("error-banner").style.display = "none";
+    }
+  }
+
+  async function fetchArrivals() {
+    try {
+      const res = await fetch("/api/arrivals");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+
+      document.getElementById("loading").style.display = "none";
+      document.getElementById("board").style.display = "block";
+      document.getElementById("footer").style.display = "block";
+
+      renderBoard(data);
+    } catch (err) {
+      const eb = document.getElementById("error-banner");
+      eb.textContent = "Failed to load arrivals: " + err.message;
+      eb.style.display = "block";
+      document.getElementById("loading").style.display = "none";
+      document.getElementById("board").style.display = "block";
+    }
+  }
+
+  // Countdown ring
+  function startCountdown() {
+    clearInterval(countdownInterval);
+    countdown = 30;
+    updateRing();
+
+    countdownInterval = setInterval(() => {
+      countdown--;
+      if (countdown <= 0) {
+        countdown = 30;
+        fetchArrivals();
+      }
+      updateRing();
+    }, 1000);
+  }
+
+  function updateRing() {
+    const progress = countdown / 30;
+    const offset = CIRCUMFERENCE * (1 - progress);
+    document.getElementById("ring-progress").style.strokeDashoffset = offset;
+    document.getElementById("countdown-label").textContent = countdown;
+  }
+
+  // Init
+  fetchArrivals();
+  startCountdown();
+</script>
+</body>
+</html>
